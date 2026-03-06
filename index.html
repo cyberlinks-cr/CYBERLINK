@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CYBERLINK // OMNI TERMINAL</title>
+    <style>
+        :root { --main: #0f0; --bg: #000; --peer: #f0f; --accent: #fff; --dim: rgba(0,255,0,0.08); --glow: 0 0 20px var(--main); }
+        body.ocean { --main: #00d4ff; --peer: #00ff88; --bg: #000a1a; --dim: rgba(0,212,255,0.1); --glow: 0 0 25px #00d4ff; }
+        body.cyber { --main: #ff00ff; --peer: #00ffff; --dim: rgba(255,0,255,0.1); --glow: 0 0 25px #ff00ff; }
+        body.red { --main: #ff2a2a; --peer: #ffcc00; --dim: rgba(255,42,42,0.1); --glow: 0 0 25px #ff2a2a; }
+        body.gold { --main: #ffd700; --peer: #fff; --dim: rgba(255,215,0,0.1); --glow: 0 0 25px #ffd700; }
+        body.white { --main: #fff; --peer: #aaa; --dim: rgba(255,255,255,0.1); --glow: 0 0 15px #fff; }
+
+        body { background: var(--bg); color: var(--main); font-family: 'Courier New', monospace; margin: 0; overflow: hidden; height: 100vh; display: flex; transition: 0.5s; perspective: 1200px; }
+        body::after { content: " "; position: absolute; inset: 0; background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02)); z-index: 100; background-size: 100% 3px, 3px 100%; pointer-events: none; }
+        
+        #splash { position: fixed; inset: 0; background: #000; z-index: 2000; display: flex; flex-direction: column; justify-content: center; padding: 50px; font-size: 14px; }
+        .boot-line { margin: 2px 0; border-right: 2px solid var(--main); animation: typing 0.1s steps(40, end); white-space: nowrap; overflow: hidden; }
+        @keyframes typing { from { width: 0 } to { width: 100% } }
+
+        canvas { position: absolute; inset: 0; z-index: -1; opacity: 0.4; }
+        #sidebar { width: 350px; background: rgba(0,0,0,0.95); border-right: 1px solid var(--main); padding: 25px; z-index: 500; display: flex; flex-direction: column; gap: 12px; backdrop-filter: blur(20px); overflow-y: auto; }
+        #main-view { flex-grow: 1; display: flex; flex-direction: column; padding: 40px; z-index: 5; position: relative; }
+        
+        #terminal { border: 1px solid var(--main); flex-grow: 1; overflow-y: auto; padding: 25px; background: rgba(0,0,0,0.7); box-shadow: inset 0 0 50px var(--dim); border-radius: 12px; scroll-behavior: smooth; transform-style: preserve-3d; transition: transform 0.1s; }
+        #terminal::-webkit-scrollbar { width: 4px; }
+        #terminal::-webkit-scrollbar-thumb { background: var(--main); border-radius: 10px; }
+
+        .mode-btn { border: 1px solid var(--dim); padding: 8px; font-size: 9px; cursor: pointer; text-align: center; transition: 0.3s; }
+        .mode-btn.active { background: var(--main); color: #000; font-weight: bold; box-shadow: var(--glow); }
+
+        #progress-container { width: 100%; height: 5px; background: #111; display: none; margin: 10px 0; border-radius: 10px; overflow: hidden; }
+        #progress-bar { width: 0%; height: 100%; background: var(--main); transition: width 0.3s; }
+
+        .btn { background: transparent; color: var(--main); border: 1px solid var(--main); padding: 12px; cursor: pointer; font-weight: bold; text-transform: uppercase; font-size: 10px; transition: 0.3s; border-radius: 4px; }
+        .btn:hover { background: var(--main); color: #000; box-shadow: var(--glow); transform: translateY(-2px); }
+
+        input, textarea { background: rgba(255,255,255,0.05); color: var(--main); border: 1px solid var(--dim); padding: 12px; outline: none; font-family: inherit; width: 100%; box-sizing: border-box; font-size: 11px; border-radius: 6px; }
+        
+        .msg { margin: 20px 0; border-left: 4px solid var(--main); padding-left: 18px; animation: materialize 0.4s ease-out; position: relative; max-width: 85%; }
+        @keyframes materialize { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+        .msg.peer { border-left-color: var(--peer); color: var(--peer); }
+        .msg .sig { font-size: 9px; opacity: 0.5; margin-bottom: 6px; display: flex; justify-content: space-between; }
+        .msg.decaying { opacity: 0.3; filter: blur(1px); transition: 15s; }
+
+        .preview-box { max-width: 280px; margin-top: 12px; border: 1px solid var(--main); padding: 5px; background: #000; border-radius: 8px; }
+        .preview-box img { width: 100%; border-radius: 4px; }
+
+        #key-verify { font-size: 10px; font-weight: bold; text-align: center; }
+        .verified-glow { color: #0f0; text-shadow: 0 0 10px #0f0; }
+
+        #stealth-overlay { display: none; position: fixed; inset: 0; background: black; z-index: 3000; }
+    </style>
+</head>
+<body class="ocean" onmousemove="neuralParallax(event)" onkeydown="handleKeys(event)">
+    <div id="splash"></div>
+    <canvas id="neural-bg"></canvas>
+    <div id="stealth-overlay"><iframe id="stealth-iframe" style="width:100%; height:100%; border:none;"></iframe></div>
+
+    <div id="sidebar">
+        <div style="text-align: center; border: 2px solid var(--main); padding: 15px; border-radius: 10px; background: var(--dim);">
+            <strong style="letter-spacing: 5px; font-size: 16px;">CYBERLINK v12.1</strong><br><span id="sys-clock" style="opacity: 0.5;">00:00:00</span>
+        </div>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px;">
+            <div id="btn-secure" class="mode-btn active" onclick="setMode('secure')">SECURE_LINK</div>
+            <div id="btn-quick" class="mode-btn" onclick="setMode('quick')">QUICK_LINK</div>
+        </div>
+
+        <input id="userName" placeholder="ALIAS">
+        <input id="sessionSecret" placeholder="MASTER_PASSPHRASE" type="password" oninput="setupCrypto()">
+        <div id="key-verify">AWAITING_KEY...</div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px;">
+            <button class="btn" onclick="document.body.className='ocean'">OCEAN</button>
+            <button class="btn" onclick="document.body.className=''">MATRIX</button>
+            <button class="btn" onclick="document.body.className='cyber'">NEON</button>
+            <button class="btn" onclick="document.body.className='red'">WAR</button>
+            <button class="btn" onclick="document.body.className='gold'">GOLD</button>
+        </div>
+
+        <hr style="border: 0.5px solid var(--main); opacity: 0.2;">
+        
+        <div id="handshake-ui">
+            <button class="btn" onclick="initiateOffer()" style="width:100%">1. GEN_OFFER</button>
+            <button class="btn" onclick="prepareReceiver()" style="width:100%; margin-top:5px;">2. PREP_RECEIVE</button>
+            <div id="progress-container"><div id="progress-bar"></div></div>
+            <textarea id="localCode" readonly style="height:45px; font-size:8px; margin-top:5px;" placeholder="Uplink Code..."></textarea>
+            <button class="btn" id="copyBtn" onclick="copyCode()" style="width:100%; display:none; background:#fff; color:#000;">COPY CODE</button>
+            <textarea id="remoteCode" style="margin-top:5px;" placeholder="Paste Peer Code..."></textarea>
+            <button class="btn" onclick="connectPeers()" style="background:var(--accent); width:100%; color:#000; margin-top:5px;">3. LINK PEERS</button>
+        </div>
+
+        <input id="mimicUrl" placeholder="Mimic URL" style="margin-top:5px;">
+        <button class="btn" onclick="sendWipe()" style="width:100%; background: #400; color: #fff; margin-top: 5px; border:none;">PANIC_PURGE (CTRL+Q)</button>
+    </div>
+
+    <div id="main-view" ondragover="event.preventDefault()" ondrop="handleDrop(event)">
+        <div id="terminal">> OMNI_STATION_READY...</div>
+        <div id="typing-ui" style="font-size:10px; height:15px; margin-top:10px; font-style:italic;"></div>
+        <input id="chatInput" placeholder="TRANSMIT..." disabled style="margin-top:15px; height: 60px; font-size: 16px;">
+    </div>
+
+    <script>
+        // --- 1. BOOT & GFX ---
+        (async () => {
+            const lines = ["> KERNEL v12.1.1", "> PARALLAX: ARMED", "> GHOST_PROTOCOL: ACTIVE", "> WELCOME."];
+            for(let l of lines) {
+                const d = document.createElement('div'); d.className='boot-line'; d.innerText=l;
+                document.getElementById('splash').appendChild(d); await new Promise(r=>setTimeout(r,120));
+            }
+            setTimeout(()=>document.getElementById('splash').style.display='none', 500);
+        })();
+
+        const canvas = document.getElementById('neural-bg');
+        const ctx = canvas.getContext('2d');
+        let w = canvas.width = window.innerWidth, h = canvas.height = window.innerHeight;
+        let particles = Array(70).fill().map(() => ({ x: Math.random()*w, y: Math.random()*h, s: Math.random()*2, d: Math.random()*Math.PI*2 }));
+
+        function drawNeural() {
+            ctx.fillStyle = "rgba(0,0,0,0.1)"; ctx.fillRect(0,0,w,h);
+            ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--main');
+            particles.forEach(p => {
+                p.x += Math.cos(p.d) * p.s; p.y += Math.sin(p.d) * p.s;
+                if(p.x < 0 || p.x > w) p.d = Math.PI - p.d;
+                if(p.y < 0 || p.y > h) p.d = -p.d;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 1.2, 0, Math.PI*2); ctx.fill();
+            });
+            requestAnimationFrame(drawNeural);
+        }
+        drawNeural();
+
+        function neuralParallax(e) {
+            const x = (e.clientX / window.innerWidth - 0.5) * 20;
+            const y = (e.clientY / window.innerHeight - 0.5) * 20;
+            document.getElementById('terminal').style.transform = `rotateY(${x}deg) rotateX(${-y}deg)`;
+        }
+
+        // --- 2. CRYPTO & MODES ---
+        let sessionKey = null, myFingerprint = "", currentMode = "secure";
+        function setMode(m) {
+            currentMode = m;
+            document.getElementById('btn-secure').className = m === 'secure' ? 'mode-btn active' : 'mode-btn';
+            document.getElementById('btn-quick').className = m === 'quick' ? 'mode-btn active' : 'mode-btn';
+            document.getElementById('handshake-ui').style.opacity = m === 'quick' ? '0.3' : '1';
+        }
+
+        async function setupCrypto() {
+            const secret = document.getElementById('sessionSecret').value;
+            if(!secret) return;
+            const enc = new TextEncoder();
+            const keyMat = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
+            sessionKey = await crypto.subtle.deriveKey(
+                { name: "PBKDF2", salt: enc.encode("cyber-v12.1"), iterations: 100000, hash: "SHA-256" },
+                keyMat, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+            );
+            const hash = await crypto.subtle.digest('SHA-256', enc.encode(secret));
+            myFingerprint = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,'0')).join('').substring(0,8);
+            document.getElementById('key-verify').innerText = "KEY_ARMED: " + myFingerprint;
+            if(dataChannel?.readyState === 'open') dataChannel.send(await encrypt(`VERIFY:${myFingerprint}`));
+        }
+
+        async function encrypt(txt) {
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const enc = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, sessionKey, new TextEncoder().encode(txt));
+            return JSON.stringify({ iv: Array.from(iv), data: Array.from(new Uint8Array(enc)) });
+        }
+
+        async function decrypt(json) {
+            try {
+                const { iv, data } = JSON.parse(json);
+                const dec = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(iv) }, sessionKey, new Uint8Array(data));
+                return new TextDecoder().decode(dec);
+            } catch (e) { return "[REDACTED]"; }
+        }
+
+        // --- 3. P2P CORE ---
+        const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'turn:staticauth.openrelay.metered.ca:80', username: 'openrelayprojectsecret', credential: 'openrelayprojectsecret' }] });
+        let dataChannel, lastPing = Date.now(), fileBuf = [], fMeta = {};
+
+        async function initiateOffer() {
+            dataChannel = pc.createDataChannel("omni");
+            bindEvents(dataChannel);
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            document.getElementById('progress-container').style.display='block';
+            pc.onicecandidate = (e) => { if(!e.candidate) endHandshake("OFFER_READY"); };
+        }
+
+        function endHandshake(m) { 
+            document.getElementById('progress-bar').style.width='100%';
+            document.getElementById('localCode').value = JSON.stringify(pc.localDescription);
+            document.getElementById('copyBtn').style.display = 'block';
+        }
+
+        async function prepareReceiver() { pc.ondatachannel = e => bindEvents(e.channel); }
+
+        async function connectPeers() {
+            const raw = document.getElementById('remoteCode').value;
+            try {
+                const remote = JSON.parse(raw);
+                await pc.setRemoteDescription(new RTCSessionDescription(remote));
+                if(remote.type === "offer") {
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    document.getElementById('progress-container').style.display='block';
+                    pc.onicecandidate = (e) => { if(!e.candidate) endHandshake("ANSWER_READY"); };
+                }
+            } catch(e) { alert("SIGNAL_ERROR"); }
+        }
+
+        function bindEvents(ch) {
+            dataChannel = ch;
+            ch.onopen = async () => {
+                document.getElementById('chatInput').disabled = false;
+                document.getElementById('beacon').className = 'status-idle';
+                document.getElementById('status-text').innerText = "LIVE_UPLINK";
+                if(sessionKey) ch.send(await encrypt(`VERIFY:${myFingerprint}`));
+                setInterval(async () => { if(ch.readyState==='open') ch.send(await encrypt("PING")); }, 3000);
+            };
+            ch.onmessage = async (e) => {
+                if (typeof e.data === 'string') {
+                    const d = await decrypt(e.data);
+                    if(d === "PING") lastPing = Date.now();
+                    else if(d === "WIPE") clearLogs();
+                    else if(d === "TYP") { document.getElementById('typing-ui').innerText = "PEER_TYPING..."; setTimeout(()=>document.getElementById('typing-ui').innerText="", 2000); }
+                    else if(d.startsWith("VERIFY:")) {
+                        const v = document.getElementById('key-verify');
+                        v.innerText = (d.substring(7) === myFingerprint) ? "✓ KEY_VERIFIED" : "⚠ KEY_MISMATCH";
+                        v.className = (d.substring(7) === myFingerprint) ? "verified-glow" : "";
+                    } else if(d.startsWith("FM:")) { fMeta = JSON.parse(d.substring(3)); fileBuf = []; }
+                    else { const [s, m] = d.split('::'); log(m, s, true); }
+                } else {
+                    fileBuf.push(e.data);
+                    if (fileBuf.reduce((a, b) => a + b.byteLength, 0) >= fMeta.s) {
+                        logFile(URL.createObjectURL(new Blob(fileBuf, { type: fMeta.t })), fMeta.n, fMeta.t, "PEER", true);
+                    }
+                }
+            };
+        }
+
+        // --- 4. UX & PANIC ---
+        function log(msg, s = "YOU", p = false) {
+            const term = document.getElementById('terminal');
+            const d = document.createElement('div');
+            d.className = p ? 'msg peer' : 'msg';
+            d.innerHTML = `<div class="sig">${s} [${new Date().toLocaleTimeString()}]</div><div class="txt">${msg}</div>`;
+            term.appendChild(d); term.scrollTop = term.scrollHeight;
+            setTimeout(() => d.classList.add('decaying'), 60000);
+            setTimeout(() => { d.style.opacity = '0'; setTimeout(()=>d.remove(), 2000); }, 70000);
+        }
+
+        function logFile(url, n, t, s = "YOU", p = false) {
+            const term = document.getElementById('terminal');
+            const d = document.createElement('div');
+            d.className = p ? 'msg peer' : 'msg';
+            let h = `<a href="${url}" download="${n}" class="btn" style="display:block; text-align:center; margin-top:10px;">SAVE: ${n}</a>`;
+            if (t.startsWith('image/')) h = `<div class="preview-box"><img src="${url}"></div>` + h;
+            d.innerHTML = `<div class="sig">${s}</div>` + h;
+            term.appendChild(d); term.scrollTop = term.scrollHeight;
+        }
+
+        async function handleDrop(e) {
+            e.preventDefault();
+            if (dataChannel?.readyState !== 'open') return;
+            const file = e.dataTransfer.files[0];
+            dataChannel.send(await encrypt(`FM:${JSON.stringify({n:file.name, s:file.size, t:file.type})}`));
+            const reader = new FileReader();
+            reader.onload = ev => { dataChannel.send(ev.target.result); logFile(URL.createObjectURL(file), file.name, file.type); };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function copyCode() { document.getElementById('localCode').select(); document.execCommand('copy'); }
+        function handleKeys(e) { if(e.key==='Escape') toggleStealth(); if(e.ctrlKey && e.key==='q') sendWipe(); }
+        async function sendWipe() { if(dataChannel?.readyState==='open') dataChannel.send(await encrypt("WIPE")); clearLogs(); window.location.href="https://google.com"; }
+        function clearLogs() { document.getElementById('terminal').innerHTML = '> PURGED.'; }
+        function toggleStealth() { const o = document.getElementById('stealth-overlay'); o.style.display = o.style.display==='block'?'none':'block'; document.getElementById('stealth-iframe').src = o.style.display==='block'?document.getElementById('mimicUrl').value||"https://wikipedia.org":""; }
+
+        const input = document.getElementById('chatInput');
+        input.onkeydown = async (e) => {
+            if(dataChannel?.readyState === 'open') dataChannel.send(await encrypt("TYP"));
+            if (e.key === 'Enter' && input.value) {
+                const n = document.getElementById('userName').value || "ANON";
+                dataChannel.send(await encrypt(`${n}::${input.value}`));
+                log(input.value, n);
+                input.value = '';
+            }
+        };
+        setInterval(()=> document.getElementById('sys-clock').innerText = new Date().toLocaleTimeString(), 1000);
+    </script>
+</body>
+</html>
